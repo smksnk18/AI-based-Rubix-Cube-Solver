@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description"
+    content="Adaptive Multi-Heuristic Rubik's Cube Solver using IDA* search algorithm with 3D visualization">
+  <title>Rubik's Cube Solver | IDA* Multi-Heuristic</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <!-- Animated background -->
+  <div class="bg-animation">
+    <div class="orb"></div>
+    <div class="orb"></div>
+    <div class="orb"></div>
+  </div>
+
+  <!-- Solved celebration overlay -->
+  <div class="celebration-overlay" id="celebration-overlay">
+    <div class="confetti-container" id="confetti-container"></div>
+  </div>
+
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo">
+        <div class="logo-icon">🧩</div>
+        <div class="logo-text">
+          <h1>Rubik's Cube Solver</h1>
+          <span>IDA* with Multi-Heuristic Evaluation</span>
+        </div>
+      </div>
+      <div class="header-badge">
+        <span class="status-dot" id="cube-status-indicator"></span>
+        <span id="cube-status-text">Solved</span>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Left: 3D Cube & Camera -->
+      <section class="cube-section">
+        <!-- Tab Navigation for Mode -->
+        <div class="mode-tabs">
+          <button class="mode-tab active" data-mode="virtual">🎮 Virtual Cube</button>
+          <button class="mode-tab" data-mode="camera">📷 Camera Scan</button>
+          <button class="mode-tab" data-mode="manual">✏️ Manual Input</button>
+        </div>
+
+        <!-- 3D Viewport (Virtual Mode) -->
+        <div class="cube-viewport" id="virtual-viewport">
+          <div id="cube-scene"></div>
+        </div>
+
+        <!-- Camera Viewport (Camera Mode) -->
+        <div class="camera-viewport" id="camera-viewport" style="display: none;">
+          <div class="camera-feed-container">
+            <img id="video-feed" alt="Camera feed disconnected — Start the vision server in terminal" />
+          </div>
+
+          <div class="scan-info-card" id="scan-info-card">
+            <div class="scan-instructions" id="scan-instructions">
+              Show <span class="highlight-face" id="target-face-name">WHITE</span> Face
+            </div>
+            <!-- Direction guide: shows which way to rotate the cube -->
+            <div class="direction-guide" id="direction-guide" style="display: none;">
+              <div class="dir-arrow">⬅</div>
+              <div class="dir-text">Rotate cube to show the next face</div>
+            </div>
+          </div>
+
+          <!-- Camera type toggle -->
+          <div class="camera-type-toggle">
+            <label class="toggle-label">
+              <span class="toggle-text" id="camera-type-text">📱 Front Camera (mirrored)</span>
+              <input type="checkbox" id="camera-type-toggle" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="camera-controls">
+            <button class="btn btn-primary" id="btn-capture-face">📸 Capture Face</button>
+            <button class="btn btn-warning" id="btn-undo-capture" disabled>↩ Undo</button>
+            <button class="btn btn-secondary" id="btn-reset-scan">↺ Reset</button>
+          </div>
+
+          <div class="scanned-faces-tracker">
+            <div class="face-badge" data-face="U" title="Click to edit/retake">U</div>
+            <div class="face-badge" data-face="R" title="Click to edit/retake">R</div>
+            <div class="face-badge" data-face="F" title="Click to edit/retake">F</div>
+            <div class="face-badge" data-face="D" title="Click to edit/retake">D</div>
+            <div class="face-badge" data-face="L" title="Click to edit/retake">L</div>
+            <div class="face-badge" data-face="B" title="Click to edit/retake">B</div>
+          </div>
+
+          <!-- Badge Action Popover -->
+          <div class="badge-popover" id="badge-popover" style="display:none;">
+            <div class="badge-popover-face" id="badge-popover-label">U Face</div>
+            <button class="popover-btn popover-btn-edit" id="btn-popover-edit">✏️ Edit Stickers</button>
+            <button class="popover-btn popover-btn-retake" id="btn-popover-retake">📸 Retake Face</button>
+            <button class="popover-btn popover-btn-cancel" id="btn-popover-cancel">✕ Cancel</button>
+          </div>
+
+          <!-- Inline Face Editor (for post-capture corrections) -->
+          <div class="face-editor-panel" id="face-editor-panel" style="display:none;">
+            <div class="face-editor-header">
+              <span class="face-editor-title" id="face-editor-title">✏️ Editing U Face</span>
+              <div class="face-editor-actions">
+                <button class="btn btn-success btn-sm" id="btn-editor-save">✓ Save</button>
+                <button class="btn btn-secondary btn-sm" id="btn-editor-cancel">✕ Cancel</button>
+              </div>
+            </div>
+            <div class="face-editor-body">
+              <div class="face-editor-palette" id="face-editor-palette">
+                <button class="color-swatch active" data-ecolor="W" style="--swatch-color:#FFFFFF;">W</button>
+                <button class="color-swatch" data-ecolor="R" style="--swatch-color:#C41E3A;">R</button>
+                <button class="color-swatch" data-ecolor="G" style="--swatch-color:#009E60;">G</button>
+                <button class="color-swatch" data-ecolor="Y" style="--swatch-color:#FFD500;">Y</button>
+                <button class="color-swatch" data-ecolor="O" style="--swatch-color:#FF5800;">O</button>
+                <button class="color-swatch" data-ecolor="B" style="--swatch-color:#0051BA;">B</button>
+              </div>
+              <div class="face-editor-grid" id="face-editor-grid">
+                <div class="editor-cell" data-ecell="0"></div>
+                <div class="editor-cell" data-ecell="1"></div>
+                <div class="editor-cell" data-ecell="2"></div>
+                <div class="editor-cell" data-ecell="3"></div>
+                <div class="editor-cell" data-ecell="4"></div>
+                <div class="editor-cell" data-ecell="5"></div>
+                <div class="editor-cell" data-ecell="6"></div>
+                <div class="editor-cell" data-ecell="7"></div>
+                <div class="editor-cell" data-ecell="8"></div>
+              </div>
+            </div>
+            <div class="face-editor-hint">💡 Click a color then paint stickers. Center is locked.</div>
+          </div>
+        </div>
+
+        <!-- Manual Input (Manual Mode) -->
+        <div class="manual-viewport" id="manual-viewport" style="display: none;">
+          <div class="manual-input-card">
+            <div class="manual-header">
+              <h3>🎨 Paint Your Cube</h3>
+              <p class="manual-hint">Select a color, then click stickers to paint them. Do all 6 faces!</p>
+            </div>
+
+            <!-- Color palette -->
+            <div class="color-palette" id="color-palette">
+              <button class="color-swatch active" data-color="W" style="--swatch-color: #FFFFFF;"
+                title="White">W</button>
+              <button class="color-swatch" data-color="R" style="--swatch-color: #C41E3A;" title="Red">R</button>
+              <button class="color-swatch" data-color="G" style="--swatch-color: #009E60;" title="Green">G</button>
+              <button class="color-swatch" data-color="Y" style="--swatch-color: #FFD500;" title="Yellow">Y</button>
+              <button class="color-swatch" data-color="O" style="--swatch-color: #FF5800;" title="Orange">O</button>
+              <button class="color-swatch" data-color="B" style="--swatch-color: #0051BA;" title="Blue">B</button>
+            </div>
+
+            <!-- Face navigation -->
+            <div class="face-nav">
+              <button class="btn btn-secondary btn-sm" id="btn-prev-face">◀ Prev</button>
+              <div class="face-nav-label" id="face-nav-label">
+                <span class="face-nav-icon" id="face-nav-icon">⬆</span>
+                <span id="face-nav-name">Up (White)</span>
+              </div>
+              <button class="btn btn-secondary btn-sm" id="btn-next-face">Next ▶</button>
+            </div>
+
+            <!-- 3x3 grid for current face -->
+            <div class="manual-grid" id="manual-grid">
+              <div class="manual-cell" data-cell="0"></div>
+              <div class="manual-cell" data-cell="1"></div>
+              <div class="manual-cell" data-cell="2"></div>
+              <div class="manual-cell" data-cell="3"></div>
+              <div class="manual-cell" data-cell="4"></div>
+              <div class="manual-cell" data-cell="5"></div>
+              <div class="manual-cell" data-cell="6"></div>
+              <div class="manual-cell" data-cell="7"></div>
+              <div class="manual-cell" data-cell="8"></div>
+            </div>
+
+            <!-- Face dots (mini progress) -->
+            <div class="face-dots" id="face-dots">
+              <span class="face-dot active" data-fidx="0" title="Up">U</span>
+              <span class="face-dot" data-fidx="1" title="Right">R</span>
+              <span class="face-dot" data-fidx="2" title="Front">F</span>
+              <span class="face-dot" data-fidx="3" title="Down">D</span>
+              <span class="face-dot" data-fidx="4" title="Left">L</span>
+              <span class="face-dot" data-fidx="5" title="Back">B</span>
+            </div>
+
+            <!-- Validation message -->
+            <div class="validation-msg" id="validation-msg"></div>
+
+            <!-- Apply button -->
+            <button class="btn btn-success" id="btn-apply-manual">✨ Apply & Solve</button>
+          </div>
+        </div>
+
+        <!-- Current move display (Virtual only) -->
+        <div class="current-move-container" id="virtual-move-display">
+          <div id="current-move-display">—</div>
+        </div>
+
+        <!-- Move buttons (Virtual only) -->
+        <div class="moves-grid" id="virtual-moves">
+          <button class="move-btn" data-move="U">U</button>
+          <button class="move-btn" data-move="D">D</button>
+          <button class="move-btn" data-move="L">L</button>
+          <button class="move-btn" data-move="R">R</button>
+          <button class="move-btn" data-move="F">F</button>
+          <button class="move-btn" data-move="B">B</button>
+
+          <button class="move-btn" data-move="U'">U'</button>
+          <button class="move-btn" data-move="D'">D'</button>
+          <button class="move-btn" data-move="L'">L'</button>
+          <button class="move-btn" data-move="R'">R'</button>
+          <button class="move-btn" data-move="F'">F'</button>
+          <button class="move-btn" data-move="B'">B'</button>
+
+          <button class="move-btn" data-move="U2">U2</button>
+          <button class="move-btn" data-move="D2">D2</button>
+          <button class="move-btn" data-move="L2">L2</button>
+          <button class="move-btn" data-move="R2">R2</button>
+          <button class="move-btn" data-move="F2">F2</button>
+          <button class="move-btn" data-move="B2">B2</button>
+        </div>
+      </section>
+
+      <!-- Right: Control Panel -->
+      <aside class="control-panel">
+        <!-- Scramble -->
+        <div class="panel-card">
+          <h3>⚙ Controls</h3>
+          <div class="scramble-controls">
+            <div class="slider-row">
+              <label>Scramble Depth</label>
+              <input type="range" id="scramble-depth" min="3" max="20" value="10">
+              <span id="depth-display">10</span>
+            </div>
+            <div class="action-buttons">
+              <button class="btn btn-primary" id="btn-scramble">🔀 Scramble</button>
+              <button class="btn btn-secondary" id="btn-reset">↺ Reset</button>
+              <button class="btn btn-success" id="btn-solve">🧠 Solve</button>
+            </div>
+            <div class="loader" id="loader">
+              <div class="loader-spinner"></div>
+            </div>
+            <div id="scramble-sequence"></div>
+          </div>
+        </div>
+
+        <!-- Solution -->
+        <div class="panel-card" id="solution-panel">
+          <h3>✦ Solution</h3>
+          <div class="solution-area" id="solution-moves">
+            <span class="placeholder-text">Hit Scramble, then Solve — magic happens here ✨</span>
+          </div>
+          <div class="playback-controls">
+            <button class="btn btn-secondary" id="btn-play">▶ Play</button>
+            <button class="btn btn-secondary" id="btn-step">⏭ Step</button>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="panel-card">
+          <h3>📊 Statistics</h3>
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-value" id="stat-moves">-</div>
+              <div class="stat-label">Moves</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" id="stat-nodes">-</div>
+              <div class="stat-label">Nodes</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-value" id="stat-time">-</div>
+              <div class="stat-label">Time</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2D Net Reference -->
+        <div class="panel-card">
+          <h3>🗺 Cube Net</h3>
+          <div class="cube-net-mini">
+            <div class="net-face" data-face-idx="0">
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+            </div>
+            <div class="net-face" data-face-idx="4">
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+            </div>
+            <div class="net-face" data-face-idx="2">
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+            </div>
+            <div class="net-face" data-face-idx="1">
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+            </div>
+            <div class="net-face" data-face-idx="3">
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+            </div>
+            <div class="net-face" data-face-idx="5">
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+              <div class="net-sticker"></div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Status Bar -->
+    <footer class="status-bar">
+      <span>⚡</span>
+      <span id="status-text">Ready — Scramble the cube and hit Solve! 🚀</span>
+    </footer>
+  </div>
+
+  <script src="cube.js"></script>
+  <script src="solver.js"></script>
+  <script src="app.js"></script>
+</body>
+
+</html>
