@@ -54,6 +54,7 @@ Math.max means: if any single heuristic says "you need >= 7 more moves", the bou
 — regardless of what the others say. This produces consistently tighter bounds, causing
 IDA* to prune far more branches and explore far fewer nodes.
 
+
 ---
 
 ## Heuristic 1 — Misplaced Stickers (hMisplaced)
